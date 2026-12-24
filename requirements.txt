@@ -1,0 +1,5 @@
+# 运行依赖：上传服务本身只用 Python 标准库，这些库仅用于二维码与 HEIC -> JPG 转换
+# 需 Python 3.9+，且需带 tkinter（Windows/macOS 官方 python.org 安装包均自带）
+Pillow>=10,<12
+qrcode>=7.4
+pillow-heif>=0.16
