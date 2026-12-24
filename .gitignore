@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# 本地开发依赖与构建中间产物
+.build/
+.build_deps/
+.build_work/
+.heic313/
+.heic_helper_dist/
+.heic_helper_work/
+.pyi313/
+.pyi313_lib/
+.test_tmp/
+*.spec
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 运行日志（配置文件默认在系统用户目录，不在仓库内）
+*.log
+
+# 注意：releases/ 下的编译产物按项目约定随仓库发布，故忽略上述临时目录但不忽略 releases/

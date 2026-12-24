@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>传到电脑 · 局域网文件传输</title>
+<style>
+  :root {
+    --blue: #2563eb;
+    --blue-dark: #1d4ed8;
+    --blue-soft: #eff6ff;
+    --green: #16a34a;
+    --red: #dc2626;
+    --amber: #d97706;
+    --ink: #16243b;
+    --muted: #64748b;
+    --line: #e5ecf5;
+    --bg: #f3f6fb;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px 120px; }
+  header {
+    background: linear-gradient(135deg, #2563eb, #3b82f6);
+    color: #fff;
+    padding: 24px 20px 28px;
+    border-radius: 0 0 24px 24px;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, .18);
+  }
+  .head-inner { max-width: 640px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: rgba(255,255,255,.2);
+    display: flex; align-items: center; justify-content: center;
+    flex: none;
+  }
+  h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: .3px; }
+  .sub { margin: 10px 0 0; font-size: 13px; color: rgba(255,255,255,.88); }
+  .sub b { font-weight: 600; }
+  .notice {
+    margin-top: 14px; padding: 10px 12px;
+    background: rgba(255,255,255,.14); border-radius: 10px;
+    font-size: 12px; line-height: 1.55; color: #fff;
+  }
+  .notice.warn { background: rgba(180, 83, 9, .38); }
+  .wakerow {
+    margin-top: 10px; display: flex; align-items: center;
+    justify-content: space-between; gap: 10px;
+    font-size: 12px; color: #fff;
+  }
+  #wakeBtn {
+    flex: none; border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.2);
+    color: #fff; border-radius: 8px; padding: 5px 11px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  #wakeBtn:active { background: rgba(255,255,255,.35); }
+  #keepVideo {
+    position: fixed; width: 1px; height: 1px; opacity: .01;
+    left: -10px; bottom: -10px; pointer-events: none;
+  }
+  .card {
+    background: var(--card); border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(22, 36, 59, .05);
+    border: 1px solid var(--line);
+    padding: 16px;
+    margin-top: 16px;
+  }
+  .section-title {
+    font-size: 14px; font-weight: 700; margin: 0 0 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .section-title span { font-weight: 400; color: var(--muted); font-size: 12px; }
+  .pick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pick {
+    border: 1.5px solid #d8e5fa; background: var(--blue-soft);
+    border-radius: 14px; padding: 16px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: var(--blue-dark); font-size: 15px; font-weight: 700;
+    cursor: pointer; transition: transform .12s, background .12s;
+    min-height: 104px; justify-content: center;
+  }
+  .pick:active { transform: scale(.97); background: #dbeafe; }
+  .pick svg { width: 28px; height: 28px; }
+  .pick small { font-size: 11px; font-weight: 400; color: #5b7bb3; }
+  .pick.alt { background: #f8fafc; border-color: var(--line); color: var(--ink); }
+  .pick.alt:active { background: #eef2f7; }
+  .pick.alt small { color: var(--muted); }
+  input[type=file] { display: none; }
+  .empty {
+    text-align: center; padding: 28px 12px; color: var(--muted); font-size: 13px;
+  }
+  .empty svg { width: 42px; height: 42px; opacity: .35; margin-bottom: 8px; }
+  .item {
+    display: flex; gap: 11px; padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .item:first-of-type { border-top: none; padding-top: 2px; }
+  .thumb {
+    width: 46px; height: 46px; border-radius: 9px; flex: none;
+    background: #eef2f8; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; color: #7c93b5;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb svg { width: 22px; height: 22px; }
+  .body { flex: 1; min-width: 0; }
+  .row { display: flex; align-items: baseline; gap: 8px; }
+  .fname {
+    font-size: 14px; font-weight: 600; flex: 1;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .meta { font-size: 11px; color: var(--muted); flex: none; }
+  .bar {
+    height: 6px; border-radius: 99px; background: #e8eef7;
+    margin-top: 7px; overflow: hidden;
+  }
+  .fill {
+    height: 100%; width: 0%; border-radius: 99px;
+    background: var(--blue); transition: width .18s linear;
+  }
+  .fill.done { background: var(--green); }
+  .fill.error { background: var(--red); }
+  .status-line {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 5px; gap: 8px; min-height: 18px;
+  }
+  .status { font-size: 12px; color: var(--muted); }
+  .status.done { color: var(--green); }
+  .status.error { color: var(--red); }
+  .status.active { color: var(--blue-dark); font-weight: 600; }
+  .act {
+    border: none; background: transparent; color: var(--blue);
+    font-size: 12px; font-weight: 600; padding: 3px 6px; cursor: pointer;
+  }
+  .act.danger { color: var(--red); }
+  .footer {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: rgba(255,255,255,.96); backdrop-filter: blur(8px);
+    border-top: 1px solid var(--line);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 18px rgba(22,36,59,.06);
+    display: none;
+  }
+  .footer.show { display: block; }
+  .foot-inner { max-width: 608px; margin: 0 auto; }
+  .foot-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; margin-bottom: 6px;
+  }
+  .foot-top strong { color: var(--blue-dark); font-size: 15px; }
+  .foot-bar { height: 7px; background: #e8eef7; border-radius: 99px; overflow: hidden; }
+  .foot-fill { height: 100%; width: 0%; background: var(--blue); border-radius: 99px; transition: width .2s linear; }
+  .foot-fill.done { background: var(--green); }
+  #toast {
+    position: fixed; left: 50%; top: 20px; transform: translateX(-50%) translateY(-20px);
+    background: #16243b; color: #fff; padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: all .25s;
+    z-index: 99; max-width: 90vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-inner">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22">
+          <path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+        </svg>
+      </div>
+      <h1>传到电脑</h1>
+    </div>
+    <p class="sub">保存到：<b id="folder">电脑</b> · 剩余空间 <b id="free">--</b></p>
+    <div class="notice" id="notice">请保持手机与电脑连接同一 Wi-Fi。传输期间会自动请求屏幕常亮，请勿锁屏或切到后台。</div>
+    <div class="wakerow">
+      <span id="wakeState">屏幕常亮：待启动</span>
+      <button id="wakeBtn" type="button">点亮防熄屏</button>
+    </div>
+  </div>
+</header>
+<video id="keepVideo" muted loop playsinline autoplay preload="auto" aria-hidden="true">
+  <source src="data:video/mp4;base64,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X3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTEgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTIga2V5aW50PTI1MCBrZXlpbnRfbWluPTUgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAPZYiEABL//vet34FNwys9AAAACEGaJGxD//7g3gIATGF2YzU4LjQyLjEwMgACMEAOAAAACEGeQniCH6uBARggBwEYIAcAAAAIAZ5hdEP/s4ABGCAHARggBwAAAAgBnmNqQ/+zgQEYIAcBGCAHARggBwEYIAc=" type="video/mp4">
+</video>
+
+<div class="wrap">
+  <div class="card">
+    <div class="section-title">选择要传输的内容 <span>照片、视频、文件可同时传</span></div>
+    <div class="pick-grid">
+      <label class="pick">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <path d="M21 15l-5-5L5 21"/>
+        </svg>
+        照片 / 视频
+        <small>打开相册多选</small>
+        <input id="mediaInput" type="file" accept="image/*,video/*" multiple>
+      </label>
+      <label class="pick alt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6M8 13h8M8 17h5"/>
+        </svg>
+        其他文件
+        <small>文档 / 压缩包等</small>
+        <input id="fileInput" type="file" multiple>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">传输列表 <span id="countText">0 个文件</span></div>
+    <div id="empty" class="empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+      </svg>
+      <div>还没有选择文件，点上方按钮开始传输</div>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<div class="footer" id="footer">
+  <div class="foot-inner">
+    <div class="foot-top">
+      <span id="footLabel">正在传输…</span>
+      <strong id="footPct">0%</strong>
+    </div>
+    <div class="foot-bar"><div class="foot-fill" id="footFill"></div></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(function () {
+  var CHUNK_SIZE = 2 * 1024 * 1024;
+  // 不限制同时传输的文件数量：照片、视频、其他文件全部立即并发上传
+  var MAX_CONCURRENT = Infinity;
+  var items = [];
+  var seq = 0;
+  var wakeLock = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $('list'), emptyEl = $('empty'), footerEl = $('footer');
+
+  function fmtSize(n) {
+    if (!n || n < 0) n = 0;
+    if (n < 1024) return n + ' B';
+    var units = ['KB', 'MB', 'GB', 'TB'], i = -1, v = n;
+    do { v /= 1024; i++; } while (v >= 1024 && i < units.length - 1);
+    return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
+  }
+  function fmtSpeed(bps) {
+    return bps > 0 ? fmtSize(bps) + '/s' : '';
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  function loadInfo() {
+    fetch('/api/info').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) return;
+      CHUNK_SIZE = d.chunkSize || CHUNK_SIZE;
+      $('folder').textContent = d.folder || '电脑';
+      $('free').textContent = d.freeBytes ? fmtSize(d.freeBytes) : '--';
+    }).catch(function () {});
+  }
+
+  var wakeWanted = false;
+  var wakeSupported = ('wakeLock' in navigator);
+  var heartTimer = null;
+
+  function hasActive() {
+    return items.some(function (x) { return x.status === 'queued' || x.status === 'uploading'; });
+  }
+  function setWakeUI() {
+    var el = $('wakeState'), notice = $('notice');
+    if (!hasActive()) {
+      el.textContent = '屏幕常亮：未启用';
+      notice.textContent = '请保持手机与电脑连接同一 Wi-Fi。选择文件后会自动请求屏幕常亮。';
+      notice.classList.remove('warn');
+      return;
+    }
+    if (wakeLock) {
+      el.textContent = '屏幕常亮：已开启（请勿锁屏）';
+      notice.textContent = '正在传输，屏幕已保持常亮。请勿锁屏、切到后台或关闭本页面。';
+      notice.classList.remove('warn');
+    } else if (!wakeSupported) {
+      el.textContent = '屏幕常亮：当前浏览器不支持';
+      notice.textContent = '当前浏览器不支持自动防熄屏：请在手机「设置 → 显示 → 自动锁屏」改为 5 分钟或永不，并保持本页面在前台。';
+      notice.classList.add('warn');
+    } else {
+      el.textContent = '屏幕常亮：待开启';
+      notice.textContent = '点右侧「点亮防熄屏」保持屏幕常亮，传输中请勿锁屏或切到后台。';
+      notice.classList.add('warn');
+    }
+  }
+  function playKeepVideo() {
+    var v = $('keepVideo');
+    if (!v) return;
+    var p = v.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+  function pauseKeepVideo() {
+    var v = $('keepVideo');
+    if (v) { try { v.pause(); } catch (e) {} }
+  }
+  function requestWakeLock() {
+    if (!hasActive()) return;
+    wakeWanted = true;
+    playKeepVideo();
+    if (!wakeSupported) { setWakeUI(); return; }
+    if (wakeLock) { setWakeUI(); return; }
+    try {
+      navigator.wakeLock.request('screen').then(function (lock) {
+        wakeLock = lock;
+        lock.addEventListener('release', function () {
+          if (wakeLock === lock) wakeLock = null;
+          if (wakeWanted && hasActive()) setTimeout(requestWakeLock, 300);
+          else setWakeUI();
+        });
+        setWakeUI();
+      }).catch(function () {
+        setWakeUI();
+      });
+    } catch (e) { setWakeUI(); }
+  }
+  function releaseWakeLock() {
+    wakeWanted = false;
+    if (heartTimer) { clearInterval(heartTimer); heartTimer = null; }
+    pauseKeepVideo();
+    if (wakeLock) {
+      try { wakeLock.release(); } catch (e) {}
+      wakeLock = null;
+    }
+    setWakeUI();
+  }
+  function startHeartbeat() {
+    if (heartTimer) return;
+    heartTimer = setInterval(function () {
+      if (!hasActive()) { clearInterval(heartTimer); heartTimer = null; return; }
+      requestWakeLock();
+      fetch('/api/info').catch(function () {});
+    }, 8000);
+  }
+
+  function enqueue(fileList) {
+    var added = 0;
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i];
+      var thumb = '';
+      if (f.type && f.type.indexOf('image/') === 0 && f.size < 60 * 1024 * 1024) {
+        thumb = URL.createObjectURL(f);
+      }
+      items.push({
+        id: ++seq,
+        file: f,
+        name: f.name || '未命名文件',
+        size: f.size,
+        thumb: thumb,
+        status: 'queued',
+        uploaded: 0,
+        speed: 0,
+        error: '',
+        uploadId: null,
+        cancelled: false,
+        xhr: null
+      });
+      added++;
+    }
+    if (added) {
+      requestWakeLock();
+      render();
+      schedule();
+    }
+  }
+
+  function fileIcon(item) {
+    if (item.thumb) return '<img src="' + item.thumb + '" alt="">';
+    var isVideo = (item.file.type || '').indexOf('video/') === 0;
+    var path = isVideo
+      ? '<polygon points="6 4 20 12 6 20 6 4"/>'
+      : '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+  }
+
+  var renderTimer = null;
+  function renderThrottled() {
+    if (renderTimer) return;
+    renderTimer = setTimeout(function () { renderTimer = null; render(); }, 200);
+  }
+
+  function render() {
+    $('countText').textContent = items.length + ' 个文件 · 同时传输，不限制数量';
+    emptyEl.style.display = items.length ? 'none' : 'block';
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var pct = it.size > 0 ? Math.min(100, Math.floor(it.uploaded / it.size * 100)) : (it.status === 'done' ? 100 : 0);
+      var cls = it.status === 'done' ? 'done' : (it.status === 'error' ? 'error' : '');
+      var statusText = {
+        queued: '准备中…',
+        uploading: (pct + '%' + (it.speed ? ' · ' + fmtSpeed(it.speed) : '')),
+        done: '已完成 · ' + fmtSize(it.size),
+        error: '失败：' + (it.error || '网络中断'),
+        cancelled: '已取消'
+      }[it.status] || '';
+      var action = '';
+      if (it.status === 'uploading' || it.status === 'queued') {
+        action = '<button class="act danger" data-act="cancel" data-id="' + it.id + '">取消</button>';
+      } else if (it.status === 'error' || it.status === 'cancelled') {
+        action = '<button class="act" data-act="retry" data-id="' + it.id + '">重试</button>';
+      } else if (it.status === 'done') {
+        action = '<button class="act" data-act="remove" data-id="' + it.id + '">移除</button>';
+      }
+      html += '<div class="item">' +
+        '<div class="thumb">' + fileIcon(it) + '</div>' +
+        '<div class="body">' +
+          '<div class="row"><div class="fname" title="' + esc(it.name) + '">' + esc(it.name) + '</div>' +
+          '<div class="meta">' + fmtSize(it.size) + '</div></div>' +
+          '<div class="bar"><div class="fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+          '<div class="status-line"><div class="status ' + cls + '">' + esc(statusText) + '</div>' + action + '</div>' +
+        '</div></div>';
+    }
+    listEl.innerHTML = html;
+
+    var total = 0, done = 0, active = 0, queued = 0, sumUp = 0, speed = 0;
+    for (var j = 0; j < items.length; j++) {
+      var x = items[j];
+      if (x.status === 'cancelled') continue;
+      total += x.size;
+      sumUp += x.uploaded;
+      if (x.status === 'done') done++;
+      if (x.status === 'uploading') { active++; speed += x.speed; }
+      if (x.status === 'queued') queued++;
+    }
+    if (total > 0 && (active > 0 || done > 0 || queued > 0)) {
+      footerEl.classList.add('show');
+      var p = Math.min(100, Math.floor(sumUp / total * 100));
+      $('footFill').style.width = p + '%';
+      $('footFill').className = 'foot-fill' + (active === 0 && queued === 0 ? ' done' : '');
+      $('footPct').textContent = p + '%';
+      $('footLabel').textContent = active > 0
+        ? ('传输中 ' + done + '/' + items.length + ' · ' + active + ' 个同时传输' + (queued ? ' / ' + queued + ' 准备中' : '') + ' · ' + fmtSpeed(speed))
+        : ('全部完成 · ' + done + '/' + items.length + ' 个文件');
+    } else {
+      footerEl.classList.remove('show');
+    }
+  }
+
+  function postJSON(url, obj) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(obj)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) throw new Error(d.error || '请求失败');
+      return d;
+    });
+  }
+
+  function postBlob(url, blob, onProgress, onXhr) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      if (onXhr) onXhr(xhr);
+      xhr.open('POST', url, true);
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable) onProgress(e.loaded, e.total);
+      };
+      xhr.onload = function () {
+        var d = null;
+        try { d = JSON.parse(xhr.responseText); } catch (err) {}
+        if (xhr.status >= 200 && xhr.status < 300 && d && d.ok) resolve(d);
+        else reject(new Error((d && d.error) || ('服务器错误 ' + xhr.status)));
+      };
+      xhr.onerror = function () { reject(new Error('网络连接中断')); };
+      xhr.onabort = function () { reject(new Error('已取消')); };
+      xhr.send(blob);
+    });
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  async function uploadItem(it) {
+    var tickTimer = null;
+    try {
+      if (it.cancelled) { it.status = 'cancelled'; return; }
+      it.status = 'uploading';
+      it.uploaded = 0;
+      it.speed = 0;
+      it.error = '';
+      var totalChunks = Math.max(1, Math.ceil(it.size / CHUNK_SIZE));
+      var init = await postJSON('/api/upload/init', {
+        name: it.name, size: it.size, chunks: totalChunks
+      });
+      it.uploadId = init.uploadId;
+      render();
+
+      var lastTick = Date.now(), lastBytes = 0;
+      tickTimer = setInterval(function () {
+        var now = Date.now(), dt = (now - lastTick) / 1000;
+        if (dt >= 0.3) {
+          it.speed = Math.max(0, (it.uploaded - lastBytes) / dt);
+          lastTick = now;
+          lastBytes = it.uploaded;
+          renderThrottled();
+        }
+      }, 300);
+
+      for (var idx = 0; idx < totalChunks; idx++) {
+        if (it.cancelled) throw new Error('已取消');
+        var start = idx * CHUNK_SIZE;
+        var end = Math.min(it.size, start + CHUNK_SIZE);
+        var blob = it.file.slice(start, end);
+        var ok = false, lastErr = null;
+        for (var attempt = 0; attempt < 6 && !ok; attempt++) {
+          try {
+            await postBlob('/api/upload/chunk?uploadId=' + encodeURIComponent(it.uploadId) +
+                           '&index=' + idx, blob, function (loaded) {
+              it.uploaded = start + loaded;
+            }, function (xhr) { it.xhr = xhr; });
+            it.uploaded = end;
+            ok = true;
+          } catch (err) {
+            lastErr = err;
+            if (it.cancelled || attempt === 5) break;
+            await sleep(300 * (attempt + 1));
+          }
+        }
+        if (!ok) throw lastErr || new Error('分片上传失败');
+        renderThrottled();
+      }
+      await postJSON('/api/upload/complete?uploadId=' + encodeURIComponent(it.uploadId), {});
+      it.status = 'done';
+      it.uploaded = it.size;
+      it.speed = 0;
+      it.uploadId = null;
+      toast('已保存：' + it.name);
+    } catch (err) {
+      if (it.cancelled) {
+        it.status = 'cancelled';
+      } else {
+        it.status = 'error';
+        it.error = (err && err.message) || '传输失败';
+        toast('上传失败：' + it.name);
+      }
+      it.speed = 0;
+      if (it.uploadId) {
+        try {
+          await fetch('/api/upload/cancel?uploadId=' + encodeURIComponent(it.uploadId), { method: 'POST' });
+        } catch (e) {}
+        it.uploadId = null;
+      }
+    } finally {
+      if (tickTimer) clearInterval(tickTimer);
+      it.xhr = null;
+      render();
+      schedule();
+    }
+  }
+
+  function schedule() {
+    var active = 0;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].status === 'uploading') active++;
+    }
+    for (var j = 0; j < items.length && active < MAX_CONCURRENT; j++) {
+      var it = items[j];
+      if (it.status === 'queued') {
+        active++;
+        (function (cur) {
+          uploadItem(cur).catch(function (err) {
+            cur.status = 'error';
+            cur.error = (err && err.message) || '传输失败';
+            render();
+            schedule();
+          });
+        })(it);
+      }
+    }
+    if (hasActive()) {
+      requestWakeLock();
+      startHeartbeat();
+    } else {
+      releaseWakeLock();
+    }
+    setWakeUI();
+  }
+
+  listEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    var id = parseInt(btn.getAttribute('data-id'), 10);
+    var act = btn.getAttribute('data-act');
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.id !== id) continue;
+      if (act === 'cancel') {
+        it.cancelled = true;
+        it.status = 'cancelled';
+        if (it.xhr) it.xhr.abort();
+        if (it.uploadId) {
+          try {
+            fetch('/api/upload/cancel?uploadId=' + encodeURIComponent(it.uploadId), { method: 'POST' });
+          } catch (e) {}
+          it.uploadId = null;
+        }
+        render();
+        schedule();
+      } else if (act === 'retry') {
+        it.cancelled = false;
+        it.status = 'queued';
+        it.uploaded = 0;
+        it.speed = 0;
+        it.error = '';
+        render();
+        schedule();
+      } else if (act === 'remove') {
+        if (it.thumb) URL.revokeObjectURL(it.thumb);
+        items.splice(i, 1);
+        render();
+        schedule();
+      }
+      break;
+    }
+  });
+
+  $('mediaInput').addEventListener('change', function (e) {
+    enqueue(e.target.files);
+    e.target.value = '';
+  });
+  $('fileInput').addEventListener('change', function (e) {
+    enqueue(e.target.files);
+    e.target.value = '';
+  });
+
+  // 用户手势触发屏幕常亮（iOS Safari 要求由点击发起）
+  document.querySelectorAll('.pick').forEach(function (el) {
+    el.addEventListener('click', function () {
+      wakeWanted = true;
+      requestWakeLock();
+      playKeepVideo();
+    });
+  });
+  $('wakeBtn').addEventListener('click', function () {
+    wakeWanted = true;
+    requestWakeLock();
+    if (wakeLock) toast('已开启屏幕常亮，传输期间请勿锁屏');
+    else if (!wakeSupported) toast('浏览器不支持自动防熄屏，请关闭手机自动锁屏');
+    else toast('未取得常亮权限，请保持页面在前台');
+  });
+  document.addEventListener('touchstart', function () {
+    if (wakeWanted && hasActive()) { requestWakeLock(); playKeepVideo(); }
+  }, { passive: true });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      if (wakeWanted && hasActive()) requestWakeLock();
+      // 从熄屏/后台返回后，自动重试因系统挂起而失败的文件
+      var retried = 0;
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.status === 'error' && !it.cancelled && (it.autoRetry || 0) < 2) {
+          it.autoRetry = (it.autoRetry || 0) + 1;
+          it.status = 'queued';
+          it.error = '';
+          it.uploaded = 0;
+          retried++;
+        }
+      }
+      if (retried) { toast('已自动重试 ' + retried + ' 个中断的文件'); render(); schedule(); }
+    }
+  });
+  window.addEventListener('focus', function () {
+    if (wakeWanted && hasActive()) requestWakeLock();
+  });
+  window.addEventListener('pageshow', function () {
+    if (wakeWanted && hasActive()) requestWakeLock();
+  });
+
+  loadInfo();
+  setWakeUI();
+  render();
+})();
+</script>
+</body>
+</html>
