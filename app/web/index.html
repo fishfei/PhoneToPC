@@ -67,13 +67,68 @@
     position: fixed; width: 1px; height: 1px; opacity: .01;
     left: -10px; bottom: -10px; pointer-events: none;
   }
+  .tabs {
+    display: flex; gap: 6px; background: #e6edf8; padding: 5px;
+    border-radius: 13px; margin-top: 14px;
+  }
+  .tab {
+    flex: 1; border: none; background: transparent; color: var(--muted);
+    font-size: 14px; font-weight: 700; padding: 10px 8px; border-radius: 9px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .tab svg { width: 17px; height: 17px; }
+  .tab.on { background: #fff; color: var(--blue-dark); box-shadow: 0 1px 5px rgba(22,36,59,.08); }
+  .hidden { display: none !important; }
   .card {
     background: var(--card); border-radius: 16px;
     box-shadow: 0 2px 12px rgba(22, 36, 59, .05);
     border: 1px solid var(--line);
     padding: 16px;
-    margin-top: 16px;
+    margin-top: 14px;
   }
+  .path-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 10px; font-size: 13px; color: var(--ink);
+  }
+  .path-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .mini {
+    border: 1px solid var(--line); background: #fff; color: var(--blue-dark);
+    border-radius: 7px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .mini:active { background: var(--blue-soft); }
+  .mini.gray { color: var(--muted); }
+  .dl-item {
+    display: flex; align-items: center; gap: 11px; padding: 11px 0;
+    border-top: 1px solid var(--line); cursor: pointer;
+  }
+  .dl-item:first-of-type { border-top: none; padding-top: 4px; }
+  .dl-item .thumb { background: #f1f5f9; }
+  .dl-item.folder { color: var(--ink); }
+  .dl-item.folder .thumb { background: #fff7ed; color: #ea580c; }
+  .kind {
+    display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 5px;
+    border-radius: 5px; background: #eff6ff; color: var(--blue-dark); flex: none;
+  }
+  .kind.video { background: #fef3c7; color: #b45309; }
+  .kind.dir { background: #ffedd5; color: #c2410c; }
+  .dl-btn {
+    flex: none; border: none; font-family: inherit; text-decoration: none; text-align: center;
+    background: var(--blue); color: #fff; font-size: 12px; font-weight: 700;
+    padding: 7px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .dl-btn:active { background: var(--blue-dark); }
+  .dl-btn.busy { background: #94a3b8; }
+  .dl-note {
+    font-size: 12px; color: var(--muted); line-height: 1.55;
+    background: #f8fafc; border-radius: 10px; padding: 9px 11px; margin-top: 12px;
+  }
+  #dlProgressCard { border-color: #bfdbfe; background: #fbfdff; }
+  #dlProgressCard .section-title { color: var(--blue-dark); }
+  .dl-prog-item { padding: 10px 0; border-top: 1px solid var(--line); }
+  .dl-prog-item:first-of-type { border-top: none; padding-top: 2px; }
+  .dl-prog-item .status.done { color: var(--green); font-weight: 600; }
+  .dl-prog-item .status.error { color: var(--red); }
   .section-title {
     font-size: 14px; font-weight: 700; margin: 0 0 12px;
     display: flex; align-items: center; justify-content: space-between;
@@ -179,7 +234,7 @@
       </div>
       <h1>传到电脑</h1>
     </div>
-    <p class="sub">保存到：<b id="folder">电脑</b> · 剩余空间 <b id="free">--</b></p>
+    <p class="sub">上传到：<b id="folder">电脑</b> · 下载自：<b id="downloadFolder">电脑</b> · 剩余 <b id="free">--</b></p>
     <div class="notice" id="notice">请保持手机与电脑连接同一 Wi-Fi。传输期间会自动请求屏幕常亮，请勿锁屏或切到后台。</div>
     <div class="wakerow">
       <span id="wakeState">屏幕常亮：待启动</span>
@@ -192,6 +247,18 @@
 </video>
 
 <div class="wrap">
+  <div class="tabs">
+    <button class="tab on" id="tabUpload" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      传到电脑
+    </button>
+    <button class="tab" id="tabDownload" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m-5-5l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      下载到手机
+    </button>
+  </div>
+
+<div id="panelUpload">
   <div class="card">
     <div class="section-title">选择要传输的内容 <span>照片、视频、文件可同时传</span></div>
     <div class="pick-grid">
@@ -227,6 +294,28 @@
     </div>
     <div id="list"></div>
   </div>
+</div>
+
+<div id="panelDownload" class="hidden">
+  <div class="card hidden" id="dlProgressCard">
+    <div class="section-title">下载进度 <span id="dlProgSummary">0 个任务</span></div>
+    <div id="dlProgressList"></div>
+    <div class="dl-note">视频由浏览器流式保存到手机「文件 / 下载」，不占页面内存；完成后点「分享 / 存储」即可存入相册或视频。</div>
+  </div>
+  <div class="card">
+    <div class="section-title">浏览电脑文件夹 <span id="dlCount">--</span></div>
+    <div class="path-bar">
+      <div class="path-name" id="dlPath">正在加载…</div>
+      <button class="mini" id="dlUp" type="button">返回上级</button>
+      <button class="mini gray" id="dlRoot" type="button">根目录</button>
+      <button class="mini gray" id="dlRefresh" type="button">刷新</button>
+    </div>
+    <div id="dlList"></div>
+    <div class="dl-note" id="dlNote">
+      点击文件夹进入，点「下载」把视频或文件保存到手机。大视频会由浏览器直接下载到手机「文件 / 下载」中，下载完成后点「分享 / 存储」即可存入相册或视频。
+    </div>
+  </div>
+</div>
 </div>
 
 <div class="footer" id="footer">
@@ -280,16 +369,281 @@
       if (!d.ok) return;
       CHUNK_SIZE = d.chunkSize || CHUNK_SIZE;
       $('folder').textContent = d.folder || '电脑';
+      if ($('downloadFolder')) $('downloadFolder').textContent = d.downloadFolder || '电脑';
       $('free').textContent = d.freeBytes ? fmtSize(d.freeBytes) : '--';
     }).catch(function () {});
   }
+
+  // ===== 下载到手机：浏览电脑目录 =====
+  var dlState = { path: '', parent: null, rootName: '', loaded: false };
+  var dlListEl = $('dlList');
+
+  function switchTab(mode) {
+    var isDown = mode === 'download';
+    $('tabUpload').className = 'tab' + (isDown ? '' : ' on');
+    $('tabDownload').className = 'tab' + (isDown ? ' on' : '');
+    $('panelUpload').classList.toggle('hidden', isDown);
+    $('panelDownload').classList.toggle('hidden', !isDown);
+    if (isDown && !dlState.loaded) loadBrowse('');
+    render();
+  }
+
+  function dlIcon(kind) {
+    if (kind === 'dir') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    if (kind === 'video') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><polygon points="10 9 16 12 10 15 10 9"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>';
+  }
+
+  function loadBrowse(rel) {
+    if (rel === null) return;
+    dlListEl.innerHTML = '<div class="empty">正在读取文件夹…</div>';
+    fetch('/api/browse?path=' + encodeURIComponent(rel || '')).then(function (r) {
+      return r.json();
+    }).then(function (d) {
+      if (!d.ok) throw new Error(d.error || '读取失败');
+      dlState.path = d.path || '';
+      dlState.parent = d.parent;
+      dlState.rootName = d.rootName || '电脑';
+      dlState.loaded = true;
+      renderBrowse(d);
+    }).catch(function (err) {
+      dlListEl.innerHTML = '<div class="empty">' + esc((err && err.message) || '无法读取文件夹') + '</div>';
+      toast('无法读取文件夹');
+    });
+  }
+
+  function renderBrowse(d) {
+    var entries = d.entries || [];
+    var fileCount = 0;
+    for (var i = 0; i < entries.length; i++) if (!entries[i].isDir) fileCount++;
+    $('dlPath').textContent = d.path ? (d.name + '  /  ' + d.path) : (d.rootName + '（根目录）');
+    $('dlCount').textContent = entries.length + ' 项' + (d.truncated ? '（仅显示前 500 项）' : '');
+    $('dlUp').style.visibility = d.path ? 'visible' : 'hidden';
+    $('dlRoot').style.visibility = d.path ? 'visible' : 'hidden';
+    if (!entries.length) {
+      dlListEl.innerHTML = '<div class="empty">这个文件夹是空的</div>';
+      return;
+    }
+    var html = '';
+    for (var j = 0; j < entries.length; j++) {
+      var e = entries[j];
+      var kindCls = e.isDir ? 'dir' : (e.kind === 'video' ? 'video' : '');
+      var kindTxt = e.isDir ? '文件夹' : (e.kind === 'video' ? '视频' :
+                     (e.kind === 'image' ? '图片' : (e.kind === 'audio' ? '音频' : '文件')));
+      var right = e.isDir
+        ? '<span class="meta">进入 ›</span>'
+        : '<button class="dl-btn" type="button" data-dl-path="' + esc(e.path) +
+          '" data-dl-name="' + esc(e.name) + '" data-dl-size="' + (e.size || 0) + '">下载</button>';
+      html += '<div class="dl-item' + (e.isDir ? ' folder' : '') + '"' +
+              (e.isDir ? ' data-dir="' + esc(e.path) + '"' : '') + '>' +
+              '<div class="thumb">' + dlIcon(e.isDir ? 'dir' : e.kind) + '</div>' +
+              '<div class="body"><div class="row">' +
+              '<div class="fname" title="' + esc(e.name) + '">' + esc(e.name) + '</div>' +
+              '<span class="kind ' + kindCls + '">' + kindTxt + '</span></div>' +
+              '<div class="status-line"><div class="status">' +
+              (e.isDir ? '点击打开' : fmtSize(e.size)) + '</div>' + right + '</div>' +
+              '</div></div>';
+    }
+    dlListEl.innerHTML = html;
+  }
+
+  $('tabUpload').addEventListener('click', function () { switchTab('upload'); });
+  $('tabDownload').addEventListener('click', function () { switchTab('download'); });
+  $('dlUp').addEventListener('click', function () { loadBrowse(dlState.parent); });
+  $('dlRoot').addEventListener('click', function () { loadBrowse(''); });
+  $('dlRefresh').addEventListener('click', function () { loadBrowse(dlState.path); });
+  // ===== 下载进度：同步触发浏览器原生下载 + 服务端字节进度轮询 =====
+  var dlTasks = [];
+  var dlPollTimer = null;
+
+  function startDownload(path, name, size) {
+    var id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    var task = {
+      id: id, path: path, name: name, size: size || 0,
+      sent: 0, speed: 0, done: false, error: '', cancelled: false,
+      waiting: true, misses: 0, started: Date.now()
+    };
+    dlTasks.unshift(task);
+    // 必须在用户点击手势中同步触发，避免手机浏览器拦截下载
+    var a = document.createElement('a');
+    a.href = '/api/download?path=' + encodeURIComponent(path) + '&dlId=' + encodeURIComponent(id);
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    wakeWanted = true;
+    syncWake();
+    renderDlTasks();
+    render();
+    startDlPoll();
+    toast('开始下载：' + name);
+  }
+
+  function startDlPoll() {
+    if (dlPollTimer) return;
+    dlPollTimer = setInterval(pollDl, 350);
+    pollDl();
+  }
+  function stopDlPoll() {
+    if (dlPollTimer) { clearInterval(dlPollTimer); dlPollTimer = null; }
+  }
+
+  function pollDl() {
+    var pending = dlTasks.filter(function (t) { return !t.done; });
+    if (!pending.length) { stopDlPoll(); renderDlTasks(); render(); syncWake(); return; }
+    var calls = pending.map(function (t) {
+      return fetch('/api/download/progress?id=' + encodeURIComponent(t.id)).then(function (r) {
+        if (r.status === 404) {
+          t.misses++;
+          if (Date.now() - t.started > 12000) {
+            t.done = true;
+            t.error = '浏览器未开始下载，请检查下载提示后重试';
+          }
+          return null;
+        }
+        return r.json();
+      }).then(function (d) {
+        if (!d || !d.ok) return;
+        var wasDone = t.done;
+        t.waiting = false;
+        t.sent = d.sent;
+        t.done = d.done;
+        t.error = d.error || '';
+        t.cancelled = d.cancelled;
+        t.speed = d.speed || 0;
+        if (d.done && !wasDone && !d.error && !d.cancelled) {
+          toast('已发送完成：' + t.name + '，请在手机下载列表中保存');
+        }
+      }).catch(function () {});
+    });
+    Promise.all(calls).then(function () {
+      renderDlTasks();
+      render();
+      syncWake();
+      if (!dlTasks.some(function (t) { return !t.done; })) stopDlPoll();
+    });
+  }
+
+  function renderDlTasks() {
+    var card = $('dlProgressCard'), box = $('dlProgressList');
+    card.classList.toggle('hidden', dlTasks.length === 0);
+    if (!dlTasks.length) { box.innerHTML = ''; return; }
+    var active = 0, done = 0;
+    var html = '';
+    for (var i = 0; i < dlTasks.length; i++) {
+      var t = dlTasks[i];
+      var pct = t.size > 0 ? Math.min(100, Math.floor(t.sent / t.size * 100)) : (t.done && !t.error ? 100 : 0);
+      var cls = t.done ? (t.error || t.cancelled ? 'error' : 'done') : '';
+      var text = t.waiting ? '准备下载…'
+        : (t.done ? (t.error ? ('失败：' + t.error)
+                             : (t.cancelled ? '已取消' : '已完成 · 请在手机下载列表中保存'))
+                  : (pct + '%' + (t.speed ? ' · ' + fmtSpeed(t.speed) : '') + ' · ' +
+                     fmtSize(t.sent) + ' / ' + fmtSize(t.size)));
+      var action = '';
+      if (!t.done) {
+        active++;
+        action = '<button class="act danger" data-dl-act="cancel" data-dl-id="' + esc(t.id) + '">取消</button>';
+      } else if (t.error || t.cancelled) {
+        action = '<button class="act" data-dl-act="retry" data-dl-id="' + esc(t.id) + '">重试</button>';
+      } else {
+        done++;
+        action = '<button class="act" data-dl-act="remove" data-dl-id="' + esc(t.id) + '">移除</button>';
+      }
+      html += '<div class="dl-prog-item">' +
+        '<div class="row"><div class="fname" title="' + esc(t.name) + '">' + esc(t.name) + '</div>' +
+        '<div class="meta">' + fmtSize(t.size) + '</div></div>' +
+        '<div class="bar"><div class="fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="status-line"><div class="status ' + cls + '">' + esc(text) + '</div>' + action + '</div>' +
+        '</div>';
+    }
+    box.innerHTML = html;
+    $('dlProgSummary').textContent = active > 0
+      ? (active + ' 个下载中' + (done ? ' · ' + done + ' 个已完成' : ''))
+      : (done + ' 个已完成');
+  }
+
+  function renderDlFooter() {
+    var active = 0, sumSent = 0, total = 0, speed = 0;
+    for (var i = 0; i < dlTasks.length; i++) {
+      var t = dlTasks[i];
+      if (t.cancelled || t.error) continue;
+      total += t.size;
+      sumSent += Math.min(t.sent, t.size);
+      if (!t.done) { active++; speed += t.speed || 0; }
+    }
+    if (active > 0) {
+      footerEl.classList.add('show');
+      footerEl.dataset.mode = 'download';
+      var p = total > 0 ? Math.min(100, Math.floor(sumSent / total * 100)) : 0;
+      $('footFill').style.width = p + '%';
+      $('footFill').className = 'foot-fill';
+      $('footPct').textContent = p + '%';
+      $('footLabel').textContent = '正在下载 ' + active + ' 个 · ' + fmtSpeed(speed) + '（点击查看）';
+    } else {
+      footerEl.classList.remove('show');
+      footerEl.dataset.mode = '';
+    }
+  }
+
+  $('dlProgressList').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-dl-act]');
+    if (!btn) return;
+    var id = btn.getAttribute('data-dl-id'), act = btn.getAttribute('data-dl-act');
+    for (var i = 0; i < dlTasks.length; i++) {
+      var t = dlTasks[i];
+      if (t.id !== id) continue;
+      if (act === 'cancel') {
+        fetch('/api/download/cancel?id=' + encodeURIComponent(id)).catch(function () {});
+        t.cancelled = true;
+        t.error = '已取消';
+        t.done = true;
+      } else if (act === 'retry') {
+        dlTasks.splice(i, 1);
+        startDownload(t.path, t.name, t.size);
+        return;
+      } else if (act === 'remove') {
+        dlTasks.splice(i, 1);
+      }
+      renderDlTasks();
+      render();
+      syncWake();
+      break;
+    }
+  });
+
+  footerEl.addEventListener('click', function () {
+    if (footerEl.dataset.mode === 'download') switchTab('download');
+  });
+
+  dlListEl.addEventListener('click', function (e) {
+    var dl = e.target.closest('button[data-dl-path]');
+    if (dl) {
+      startDownload(dl.getAttribute('data-dl-path'),
+                    dl.getAttribute('data-dl-name'),
+                    parseInt(dl.getAttribute('data-dl-size'), 10) || 0);
+      return;
+    }
+    var row = e.target.closest('.dl-item[data-dir]');
+    if (row) loadBrowse(row.getAttribute('data-dir'));
+  });
 
   var wakeWanted = false;
   var wakeSupported = ('wakeLock' in navigator);
   var heartTimer = null;
 
   function hasActive() {
-    return items.some(function (x) { return x.status === 'queued' || x.status === 'uploading'; });
+    if (items.some(function (x) { return x.status === 'queued' || x.status === 'uploading'; })) return true;
+    return dlTasks.some(function (t) { return !t.done; });
+  }
+  function syncWake() {
+    if (hasActive()) {
+      requestWakeLock();
+      startHeartbeat();
+    } else {
+      releaseWakeLock();
+    }
+    setWakeUI();
   }
   function setWakeUI() {
     var el = $('wakeState'), notice = $('notice');
@@ -461,8 +815,9 @@
       $('footLabel').textContent = active > 0
         ? ('传输中 ' + done + '/' + items.length + ' · ' + active + ' 个同时传输' + (queued ? ' / ' + queued + ' 准备中' : '') + ' · ' + fmtSpeed(speed))
         : ('全部完成 · ' + done + '/' + items.length + ' 个文件');
+      footerEl.dataset.mode = 'upload';
     } else {
-      footerEl.classList.remove('show');
+      renderDlFooter();
     }
   }
 
@@ -596,13 +951,7 @@
         })(it);
       }
     }
-    if (hasActive()) {
-      requestWakeLock();
-      startHeartbeat();
-    } else {
-      releaseWakeLock();
-    }
-    setWakeUI();
+    syncWake();
   }
 
   listEl.addEventListener('click', function (e) {

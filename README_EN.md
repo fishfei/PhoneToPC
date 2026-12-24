@@ -11,7 +11,7 @@ A single-window desktop app: choose a destination folder, scan the QR code (or o
 ## Privacy & Security
 
 - **No outbound internet traffic.** The app only listens on `0.0.0.0:8899` (configurable) on your machine; no external servers, CDNs, analytics or update checks.
-- Files are written **only** to the folder you choose.
+- Uploads are written **only** to the folder you choose; downloads expose **only** the designated "Download folder" and its subfolders — no access to other locations on your computer.
 - The phone page is a self-contained static HTML/JS file served locally — no remote scripts or fonts.
 - Use on a **trusted LAN**: any device on the same Wi-Fi can reach the upload page.
 - Windows Firewall may prompt on first launch — choose **Allow access** so your phone can connect.
@@ -23,6 +23,7 @@ A single-window desktop app: choose a destination folder, scan the QR code (or o
 - Multi-select photos, videos and any files; **no concurrency limit** — photos and videos upload at the same time.
 - Reliable large-file transfer: 2 MB chunks, up to 6 retries per chunk, size verification, auto-numbered duplicates, cancel/retry, per-file and total progress with speed.
 - Screen-off protection: Wake Lock + heartbeat; fallback guidance and an embedded muted looping video for browsers without Wake Lock; auto-retry of interrupted files when you return to the page.
+- **Download from PC to phone**: pick a "Download folder" on the desktop, then switch the phone page to "Download to phone" to browse that folder (and subfolders) and stream videos or any files to your phone. Each download shows a live progress bar, percentage, transferred size and speed in the page, with cancel/retry; large files stream directly to the browser download manager without filling phone memory, and HTTP Range resumes are supported.
 - One-click HEIC → JPG (EXIF orientation, quality 92) for editors like CapCut/Jianying.
 - Cross-platform source with one-click build scripts for Windows and macOS.
 

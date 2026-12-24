@@ -4,6 +4,7 @@
 仅使用 Python 标准库，适合打包为独立 exe。
 """
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -13,13 +14,42 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 CHUNK_SIZE = 2 * 1024 * 1024  # 2MB 分片，兼顾手机内存与局域网吞吐
 MAX_NAME_LEN = 180
 MAX_SESSIONS = 500
+MAX_LIST_ENTRIES = 500
 TEMP_ROOT = os.path.join(tempfile.gettempdir(), "phone_to_pc_parts")
 READ_BUFFER = 64 * 1024
+SKIP_BROWSE_NAMES = {"$RECYCLE.BIN", "System Volume Information", "Thumbs.db",
+                     "desktop.ini", ".DS_Store"}
+EXTRA_TYPES = {
+    ".heic": "image/heic", ".heif": "image/heif",
+    ".m4v": "video/x-m4v", ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska", ".mp4": "video/mp4",
+    ".webm": "video/webm", ".3gp": "video/3gpp",
+}
+
+
+def guess_content_type(name):
+    ext = os.path.splitext(name)[1].lower()
+    if ext in EXTRA_TYPES:
+        return EXTRA_TYPES[ext]
+    kind, _ = mimetypes.guess_type(name)
+    return kind or "application/octet-stream"
+
+
+def file_kind(name):
+    ext = os.path.splitext(name)[1].lower()
+    ctype = guess_content_type(name)
+    if ctype.startswith("video/"):
+        return "video"
+    if ctype.startswith("image/"):
+        return "image"
+    if ctype.startswith("audio/"):
+        return "audio"
+    return "other"
 
 
 def safe_filename(name):
@@ -110,14 +140,34 @@ class UploadSession(object):
             pass
 
 
+class DownloadTask(object):
+    """记录一次向手机发送文件的实时进度（浏览器原生下载由页面内进度条展示）。"""
+    def __init__(self, task_id, name, size):
+        self.id = task_id
+        self.name = name
+        self.size = size
+        self.sent = 0
+        self.started = time.time()
+        self.updated = self.started
+        self.done = False
+        self.error = ""
+        self.cancelled = False
+        self.lock = threading.Lock()
+
+
 class TransferServer(object):
-    def __init__(self, save_dir, port=8899, on_event=None, html_path=None):
+    def __init__(self, save_dir, port=8899, on_event=None, html_path=None, browse_dir=None):
         self.save_dir = os.path.abspath(save_dir)
+        # 手机可浏览/下载的目录，默认与保存目录相同；仅允许访问该根目录以内
+        self.browse_dir = os.path.abspath(browse_dir) if browse_dir else self.save_dir
+        self.browse_real = os.path.realpath(self.browse_dir)
         self.port = int(port)
         self.on_event = on_event or (lambda event: None)
         self.html_path = html_path
         self.sessions = {}
         self.sessions_lock = threading.Lock()
+        self.downloads = {}
+        self.downloads_lock = threading.Lock()
         self.save_lock = threading.Lock()
         self.httpd = None
         self.thread = None
@@ -258,7 +308,15 @@ class TransferServer(object):
                     return written
 
                 def do_GET(self):
-                    path = urlparse(self.path).path
+                    self._handle_get(head=False)
+
+                def do_HEAD(self):
+                    self._handle_get(head=True)
+
+                def _handle_get(self, head=False):
+                    parsed = urlparse(self.path)
+                    path = parsed.path
+                    query = parse_qs(parsed.query)
                     if path in ("/", "/index.html"):
                         if server.html_path and os.path.isfile(server.html_path):
                             with open(server.html_path, "rb") as f:
@@ -274,19 +332,239 @@ class TransferServer(object):
                         except Exception:
                             free = 0
                         folder = os.path.basename(server.save_dir.rstrip("\\/")) or server.save_dir
+                        down_folder = (os.path.basename(server.browse_real.rstrip("\\/"))
+                                       or server.browse_real)
                         self._send_json(200, {
                             "ok": True,
                             "name": "手机传电脑",
                             "folder": folder,
+                            "downloadFolder": down_folder,
                             "freeBytes": free,
                             "chunkSize": CHUNK_SIZE,
                         })
+                    elif path == "/api/browse":
+                        self._browse(query)
+                    elif path == "/api/download":
+                        self._download(query, head=head)
+                    elif path == "/api/download/progress":
+                        self._download_progress(query)
+                    elif path == "/api/download/cancel":
+                        self._download_cancel(query)
                     else:
                         self._send_json(404, {"ok": False, "error": "页面不存在"})
 
+                def _safe_path(self, rel):
+                    """把客户端相对路径解析为浏览根目录内的真实路径，越界则返回 None。"""
+                    if rel is None:
+                        return None
+                    rel = str(rel).replace("\\", "/").strip("/")
+                    if "\x00" in rel:
+                        return None
+                    parts = [p for p in rel.split("/") if p not in ("", ".")]
+                    if any(p == ".." for p in parts):
+                        return None
+                    candidate = os.path.realpath(os.path.join(server.browse_real, *parts))
+                    try:
+                        if os.path.commonpath([server.browse_real, candidate]) != server.browse_real:
+                            return None
+                    except ValueError:
+                        return None
+                    return candidate
+
+                def _rel_path(self, full):
+                    rel = os.path.relpath(full, server.browse_real)
+                    return "" if rel == "." else rel.replace(os.sep, "/")
+
+                def _browse(self, query):
+                    rel = (query.get("path") or [""])[0]
+                    full = self._safe_path(rel)
+                    if not full or not os.path.isdir(full):
+                        self._send_json(404, {"ok": False, "error": "目录不存在或无权访问"})
+                        return
+                    entries = []
+                    try:
+                        with os.scandir(full) as it:
+                            for entry in it:
+                                if entry.name.startswith(".") or entry.name in SKIP_BROWSE_NAMES:
+                                    continue
+                                try:
+                                    # 跳过符号链接 / 目录联接，防止绕过浏览根目录
+                                    if entry.is_symlink():
+                                        continue
+                                    st = entry.stat(follow_symlinks=False)
+                                    is_dir = entry.is_dir(follow_symlinks=False)
+                                except OSError:
+                                    continue
+                                entry_rel = self._rel_path(entry.path)
+                                entries.append({
+                                    "name": entry.name,
+                                    "path": entry_rel,
+                                    "isDir": is_dir,
+                                    "size": 0 if is_dir else st.st_size,
+                                    "mtime": int(st.st_mtime),
+                                    "kind": "dir" if is_dir else file_kind(entry.name),
+                                })
+                    except OSError as e:
+                        self._send_json(403, {"ok": False, "error": "无法读取目录：%s" % e})
+                        return
+                    entries.sort(key=lambda x: (0 if x["isDir"] else 1, x["name"].lower()))
+                    truncated = len(entries) > MAX_LIST_ENTRIES
+                    if truncated:
+                        entries = entries[:MAX_LIST_ENTRIES]
+                    rel_now = self._rel_path(full)
+                    parent_dir = os.path.dirname(rel_now.rstrip("/")) if rel_now else ""
+                    self._send_json(200, {
+                        "ok": True,
+                        "rootName": os.path.basename(server.browse_real.rstrip("\\/"))
+                                    or server.browse_real,
+                        "path": rel_now,
+                        "name": os.path.basename(full) if rel_now else
+                                (os.path.basename(server.browse_real.rstrip("\\/"))
+                                 or server.browse_real),
+                        "parent": parent_dir,
+                        "entries": entries,
+                        "truncated": truncated,
+                    })
+
+                def _download_progress(self, query):
+                    tid = (query.get("id") or [""])[0]
+                    info = server.task_progress(tid)
+                    if info is None:
+                        self._send_json(404, {"ok": False, "error": "下载任务不存在"})
+                        return
+                    info["ok"] = True
+                    self._send_json(200, info)
+
+                def _download_cancel(self, query):
+                    tid = (query.get("id") or [""])[0]
+                    self._send_json(200, {"ok": server.cancel_download(tid)})
+
+                def _download(self, query, head=False):
+                    rel = (query.get("path") or [""])[0]
+                    full = self._safe_path(rel)
+                    if not full or not os.path.isfile(full):
+                        self._send_json(404, {"ok": False, "error": "文件不存在或无权访问"})
+                        return
+                    size = os.path.getsize(full)
+                    fname = os.path.basename(full)
+                    ascii_name = fname.encode("ascii", "ignore").decode("ascii").replace('"', "")
+                    if not ascii_name:
+                        ascii_name = "download"
+                    disposition = ("attachment; filename=\"%s\"; filename*=UTF-8''%s"
+                                   % (ascii_name, quote(fname)))
+                    extra = {
+                        "Content-Disposition": disposition,
+                        "Accept-Ranges": "bytes",
+                        "Access-Control-Expose-Headers": "Content-Disposition,Content-Range",
+                    }
+                    start, end = 0, size - 1
+                    status = 200
+                    rng = self.headers.get("Range")
+                    if rng:
+                        m = re.match(r"^bytes=(\d*)-(\d*)$", rng.strip())
+                        valid = bool(m and (m.group(1) or m.group(2)))
+                        if valid:
+                            s_txt, e_txt = m.group(1), m.group(2)
+                            if not s_txt:
+                                suffix = int(e_txt)
+                                if suffix <= 0:
+                                    valid = False
+                                else:
+                                    start = max(0, size - suffix)
+                                    end = size - 1
+                            else:
+                                start = int(s_txt)
+                                end = int(e_txt) if e_txt else size - 1
+                                if start < 0 or end < start or start >= size:
+                                    valid = False
+                                else:
+                                    end = min(end, size - 1)
+                        if not valid or start > end:
+                            self._send(416, b"", extra={
+                                "Content-Range": "bytes */%d" % size,
+                                "Accept-Ranges": "bytes",
+                            })
+                            return
+                        status = 206
+                        extra["Content-Range"] = "bytes %d-%d/%d" % (start, end, size)
+                    length = max(0, end - start + 1)
+                    if head:
+                        self.send_response(status)
+                        self.send_header("Content-Type", guess_content_type(fname))
+                        self.send_header("Content-Length", str(length))
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Access-Control-Allow-Origin", "*")
+                        for k, v in extra.items():
+                            self.send_header(k, v)
+                        self.end_headers()
+                        return
+                    try:
+                        fp = open(full, "rb")
+                    except OSError:
+                        self._send_json(404, {"ok": False, "error": "无法读取文件"})
+                        return
+                    # 前端传入 dlId 时建立进度任务，供页面内实时显示下载百分比
+                    dl_id = (query.get("dlId") or [""])[0]
+                    task = None
+                    if re.match(r"^[A-Za-z0-9_-]{1,40}$", dl_id):
+                        server._prune_downloads()
+                        task = DownloadTask(dl_id, fname, length)
+                        with server.downloads_lock:
+                            server.downloads[dl_id] = task
+                    self.send_response(status)
+                    self.send_header("Content-Type", guess_content_type(fname))
+                    self.send_header("Content-Length", str(length))
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    for k, v in extra.items():
+                        self.send_header(k, v)
+                    self.end_headers()
+                    fp.seek(start)
+                    remaining = length
+                    sent = 0
+                    failed = False
+                    while remaining > 0:
+                        if task:
+                            with task.lock:
+                                if task.cancelled:
+                                    failed = True
+                                    break
+                        try:
+                            buf = fp.read(min(READ_BUFFER, remaining))
+                        except OSError:
+                            self.close_connection = True
+                            failed = True
+                            break
+                        if not buf:
+                            failed = True
+                            break
+                        try:
+                            self.wfile.write(buf)
+                        except (BrokenPipeError, ConnectionResetError, OSError):
+                            self.close_connection = True
+                            failed = True
+                            break
+                        remaining -= len(buf)
+                        sent += len(buf)
+                        if task:
+                            with task.lock:
+                                task.sent = sent
+                                task.updated = time.time()
+                    fp.close()
+                    if task:
+                        with task.lock:
+                            if task.cancelled:
+                                task.error = "已取消"
+                            elif failed or sent < length:
+                                task.error = "下载中断"
+                            task.done = True
+                            task.updated = time.time()
+                    if not failed and status == 200 and start == 0:
+                        server.emit({"type": "download", "name": fname, "size": size})
+
                 def do_OPTIONS(self):
                     self._send(204, extra={
-                        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                        "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
                     })
 
                 def do_POST(self):
@@ -450,6 +728,48 @@ class TransferServer(object):
             session = self.sessions.pop(sid, None)
         if session:
             shutil.rmtree(session.temp_dir, ignore_errors=True)
+
+    def _prune_downloads(self):
+        """清理已完成或超时的下载进度任务，避免长时间运行累积。"""
+        now = time.time()
+        with self.downloads_lock:
+            stale = [k for k, v in self.downloads.items()
+                     if (v.done and now - v.updated > 600)
+                     or (not v.done and now - v.updated > 3600)]
+            for k in stale:
+                self.downloads.pop(k, None)
+            while len(self.downloads) > 200:
+                self.downloads.pop(next(iter(self.downloads)), None)
+
+    def task_progress(self, task_id):
+        self._prune_downloads()
+        with self.downloads_lock:
+            task = self.downloads.get(task_id)
+        if task is None:
+            return None
+        with task.lock:
+            elapsed = max(0.1, time.time() - task.started)
+            speed = 0 if task.done else (task.sent / elapsed)
+            return {
+                "id": task.id,
+                "name": task.name,
+                "size": task.size,
+                "sent": task.sent,
+                "done": task.done,
+                "error": task.error,
+                "cancelled": task.cancelled,
+                "speed": speed,
+            }
+
+    def cancel_download(self, task_id):
+        with self.downloads_lock:
+            task = self.downloads.get(task_id)
+        if task is None:
+            return False
+        with task.lock:
+            task.cancelled = True
+            task.updated = time.time()
+        return True
 
     def _cleanup_stale_temp(self):
         """启动时清理上次残留的分片临时目录。"""

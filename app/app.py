@@ -88,19 +88,23 @@ def default_save_dir():
 
 
 def load_config():
-    cfg = {"save_dir": default_save_dir(), "port": 8899}
+    cfg = {"save_dir": default_save_dir(), "download_dir": "", "port": 8899}
     try:
         if os.path.isfile(CONFIG_PATH):
             with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data.get("save_dir"), str) and data["save_dir"].strip():
                 cfg["save_dir"] = data["save_dir"].strip()
+            if isinstance(data.get("download_dir"), str) and data["download_dir"].strip():
+                cfg["download_dir"] = data["download_dir"].strip()
             if str(data.get("port", "")).isdigit():
                 port = int(data["port"])
                 if 1 <= port <= 65535:
                     cfg["port"] = port
     except Exception as e:
         log_error("读取配置失败: %s" % e)
+    if not cfg["download_dir"]:
+        cfg["download_dir"] = cfg["save_dir"]
     return cfg
 
 
@@ -153,8 +157,8 @@ class App(object):
         self.active_rows = {}
 
         root.title(APP_NAME)
-        root.geometry("600x850")
-        root.minsize(560, 720)
+        root.geometry("600x886")
+        root.minsize(560, 750)
         root.configure(bg=BG)
 
         self._style()
@@ -235,7 +239,7 @@ class App(object):
 
         # 设置卡片
         card1 = self._card(self.root, pady=(14, 10))
-        tk.Label(card1, text="文件保存在", bg="#ffffff", fg=INK, font=FONT_BOLD).pack(anchor="w", padx=14, pady=(12, 6))
+        tk.Label(card1, text="上传文件保存在", bg="#ffffff", fg=INK, font=FONT_BOLD).pack(anchor="w", padx=14, pady=(12, 6))
         row = tk.Frame(card1, bg="#ffffff")
         row.pack(fill="x", padx=14)
         self.dir_var = tk.StringVar(value=self.cfg["save_dir"])
@@ -248,6 +252,22 @@ class App(object):
                   fg=INK, activebackground="#e2e8f0", activeforeground=INK,
                   relief="flat", cursor="hand2", padx=10, pady=5).pack(side="right", padx=(8, 0))
 
+        # 手机端可浏览并下载文件的根目录（例如剪辑输出文件夹）
+        drow = tk.Frame(card1, bg="#ffffff")
+        drow.pack(fill="x", padx=14, pady=(10, 0))
+        tk.Label(drow, text="手机可下载", bg="#ffffff", fg=INK, font=FONT_BOLD,
+                 width=9, anchor="w").pack(side="left")
+        self.download_dir_var = tk.StringVar(value=self.cfg["download_dir"])
+        dentry = ttk.Entry(drow, textvariable=self.download_dir_var, font=FONT)
+        dentry.pack(side="left", fill="x", expand=True, padx=(6, 0), ipady=2)
+        tk.Button(drow, text="浏览…", command=self.choose_download_dir, font=FONT,
+                  bg="#eff6ff", fg=BLUE_DARK, activebackground="#dbeafe",
+                  activeforeground=BLUE_DARK, relief="flat", cursor="hand2",
+                  padx=10, pady=4).pack(side="right", padx=(8, 0))
+        tk.Button(drow, text="同保存目录", command=self.download_dir_follows_save,
+                  font=ui_font(9), bg="#f1f5f9", fg=INK, activebackground="#e2e8f0",
+                  relief="flat", cursor="hand2", padx=8, pady=4).pack(side="right")
+
         prow = tk.Frame(card1, bg="#ffffff")
         prow.pack(fill="x", padx=14, pady=(10, 12))
         tk.Label(prow, text="访问端口", bg="#ffffff", fg=MUTED, font=FONT).pack(side="left")
@@ -258,7 +278,7 @@ class App(object):
         self.port_entry.pack(side="left", padx=(10, 8), ipady=1)
         self.port_entry.bind("<FocusOut>", lambda e: self._port_changed())
         self.port_entry.bind("<Return>", lambda e: self._port_changed())
-        tk.Label(prow, text="配置自动保存，修改后即时生效", bg="#ffffff", fg=MUTED,
+        tk.Label(prow, text="配置自动保存；手机仅能访问下载目录及子文件夹", bg="#ffffff", fg=MUTED,
                  font=ui_font(9)).pack(side="left")
 
         # 访问地址卡片
@@ -340,6 +360,27 @@ class App(object):
         if self.server and self.server.running:
             self.start_service()
 
+    def choose_download_dir(self):
+        chosen = filedialog.askdirectory(title="选择手机可浏览/下载的文件夹",
+                                         initialdir=self.download_dir_var.get()
+                                         or self.cfg["save_dir"])
+        if not chosen:
+            return
+        self.download_dir_var.set(os.path.normpath(chosen))
+        self.cfg["download_dir"] = os.path.normpath(chosen)
+        save_config(self.cfg)
+        if self.server and self.server.running:
+            self.start_service()
+
+    def download_dir_follows_save(self):
+        folder = os.path.normpath(self.dir_var.get().strip() or self.cfg["save_dir"])
+        self.download_dir_var.set(folder)
+        self.cfg["download_dir"] = folder
+        save_config(self.cfg)
+        if self.server and self.server.running:
+            self.start_service()
+        self.hint_var.set("手机可下载目录已同步为：" + folder)
+
     def open_folder(self):
         folder = os.path.normpath(self.dir_var.get().strip() or self.cfg["save_dir"])
         try:
@@ -411,6 +452,9 @@ class App(object):
             messagebox.showwarning(APP_NAME, "请先选择文件保存文件夹")
             return
         self.cfg["save_dir"] = folder
+        download_dir = os.path.normpath(self.download_dir_var.get().strip() or folder)
+        self.download_dir_var.set(download_dir)
+        self.cfg["download_dir"] = download_dir
         raw_port = self.port_var.get().strip()
         port = int(raw_port) if raw_port.isdigit() else self.cfg["port"]
         self.cfg["port"] = port
@@ -420,13 +464,14 @@ class App(object):
             self.server.stop()
             self.server = None
 
-        srv = TransferServer(folder, port, on_event=self.events.put,
-                             html_path=resource_path(os.path.join("web", "index.html")))
+        html = resource_path(os.path.join("web", "index.html"))
+        srv = TransferServer(folder, port, on_event=self.events.put, html_path=html,
+                             browse_dir=download_dir)
         ok, msg = srv.start()
         if not ok and "端口" in msg:
             for delta in range(1, 11):
                 srv = TransferServer(folder, port + delta, on_event=self.events.put,
-                                     html_path=resource_path(os.path.join("web", "index.html")))
+                                     html_path=html, browse_dir=download_dir)
                 ok, msg = srv.start()
                 if ok:
                     self.port_var.set(str(srv.port))
@@ -436,7 +481,7 @@ class App(object):
                     break
         if ok:
             self.server = srv
-            self._set_status(True, msg + " · 保存目录：" + folder)
+            self._set_status(True, msg + " · 保存目录：" + folder + " · 下载目录：" + download_dir)
             self._update_address()
         else:
             self._set_status(False, msg)
@@ -556,6 +601,11 @@ class App(object):
                 self.tree.item(found, values=(now, ev["name"], format_size(ev["size"]), "已保存"),
                                tags=("done",))
             self.hint_var.set("已保存：%s（%s）" % (ev["name"], format_size(ev["size"])))
+        elif kind == "download":
+            size = ev.get("size") or 0
+            self.tree.insert("", 0, values=(
+                now, ev.get("name", "未命名文件"), format_size(size), "已发到手机"))
+            self.hint_var.set("已发到手机：%s（%s）" % (ev.get("name", ""), format_size(size)))
         elif kind == "error":
             self.hint_var.set(ev.get("message", "传输出错"))
         elif kind == "heic_progress":
