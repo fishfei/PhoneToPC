@@ -2,6 +2,8 @@
 
 简体中文 | English
 
+Source mirrors: [GitHub](https://github.com/fishfei/PhoneToPC) · [Gitee](https://gitee.com/QingClound/PhoneToPC)
+
 **Send photos, videos and files from your phone to your Windows or macOS computer over the same Wi-Fi.**
 
 A single-window desktop app: choose a destination folder, scan the QR code (or open the LAN address in your phone browser), and upload. **100% local LAN, no cloud, no ads, no accounts, no telemetry.** Open source (MIT) so you can audit every line.

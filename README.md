@@ -2,6 +2,8 @@
 
 [English](README_EN.md) | 简体中文
 
+源码镜像：[GitHub](https://github.com/fishfei/PhoneToPC) · [Gitee](https://gitee.com/QingClound/PhoneToPC)
+
 **把手机里的照片、视频和文件，通过同一个 Wi-Fi 直接传到 Windows / macOS 电脑上。**
 
 电脑端打开后只有一个精简窗口：选好保存文件夹，手机扫二维码或用浏览器打开局域网地址即可上传。纯本地局域网运行，**不联网、不上传云端、无广告、无账号、无遥测**，代码完全开源可审计。
