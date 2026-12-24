@@ -29,7 +29,9 @@ A single-window desktop app: choose a destination folder, scan the QR code (or o
 
 ## Downloads
 
-- **Windows**: [`releases/PhoneToPC-Windows.exe`](releases/PhoneToPC-Windows.exe) — standalone exe, no Python required.
+- **Windows**: `PhoneToPC-Windows.exe` — standalone exe, no Python required.
+  - GitHub: [v1.1.0 installer](https://github.com/fishfei/PhoneToPC/releases/download/v1.1.0/PhoneToPC-Windows.exe)
+  - Gitee: [v1.1.0 installer](https://gitee.com/QingClound/PhoneToPC/releases/download/v1.1.0/PhoneToPC-Windows.exe)
 - **macOS**: build with the script below, or download the automatically built `PhoneToPC-macOS.dmg` from GitHub Actions / Releases.
 
 ## Build from Source

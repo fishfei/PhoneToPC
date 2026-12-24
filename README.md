@@ -46,8 +46,10 @@
 
 ### 编译好的成品（下载即用，无需安装 Python）
 
-- **Windows**：[`releases/PhoneToPC-Windows.exe`](releases/PhoneToPC-Windows.exe)（单文件，双击运行）
-  - 也可在 GitHub Releases 页面下载对应版本（`PhoneToPC-Windows.exe` / `PhoneToPC-macOS.dmg`）。
+- **Windows**：下载最新版单文件 `PhoneToPC-Windows.exe`（双击运行）
+  - GitHub：[v1.1.0 安装包](https://github.com/fishfei/PhoneToPC/releases/download/v1.1.0/PhoneToPC-Windows.exe)
+  - Gitee：[v1.1.0 安装包](https://gitee.com/QingClound/PhoneToPC/releases/download/v1.1.0/PhoneToPC-Windows.exe)
+  - 也可到任一平台的 Releases 页面下载历史版本（`PhoneToPC-Windows.exe` / `PhoneToPC-macOS.dmg`）。
 - **macOS**：本仓库暂未附带预编译 `.app`，可用下面的脚本 1 分钟自行打包，或到 GitHub Actions / Releases 下载自动构建的 `PhoneToPC-macOS.dmg`。首次打开若被 Gatekeeper 拦截，请在「系统设置 → 隐私与安全性」点「仍要打开」，或用 `xattr -dr com.apple.quarantine PhoneToPC.app`。
 
 ### 使用步骤
